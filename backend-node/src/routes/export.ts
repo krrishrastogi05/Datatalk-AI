@@ -2,7 +2,7 @@
  * POST /api/export-pdf — Generate PDF report. Mirrors Python backend/app/routes/export.py.
  */
 import { Router, Request, Response } from 'express';
-import { sessions } from '../sessions';
+import { sessions } from '../session/runtime';
 import { generatePdfReport } from '../utils/pdfGenerator';
 
 const router = Router();

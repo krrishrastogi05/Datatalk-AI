@@ -73,7 +73,7 @@ export default function App() {
     chat.sendMessage(text, mode, webSearch);
   }, [chat, mode, webSearch]);
 
-  const hasMessages = chat.messages.length > 0;
+  const hasMessages = chat.messages.length > 0 || chat.isResuming;
 
   return (
     <>
@@ -95,6 +95,8 @@ export default function App() {
           sensitiveColumns={chat.sensitiveColumns}
           onUpdateSensitiveColumns={chat.setSensitiveColumns}
           tables={chat.tables}
+          sessionHistory={chat.sessionHistory}
+          onResumeSession={chat.resumeSession}
         />
 
         {/* Main area */}

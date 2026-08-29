@@ -1,5 +1,7 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { api } from '../services/api';
+
+const LAST_SESSION_KEY = 'datatalk_last_session_id';
 
 function generateStarterQuestions(schema) {
   const numeric = schema.filter(c => ['INTEGER', 'REAL', 'FLOAT', 'NUMERIC'].includes(c.type));
@@ -34,6 +36,8 @@ export function useChat() {
   const [semanticLayer, setSemanticLayer] = useState([]);
   const [sensitiveColumns, setSensitiveColumns] = useState([]);
   const [preprocessResult, setPreprocessResult] = useState(null);
+  const [sessionHistory, setSessionHistory] = useState([]);
+  const [isResuming, setIsResuming] = useState(false);
   const messagesEndRef = useRef(null);
 
   const schema = Object.values(tables).flatMap(t => t.schema || []);
@@ -56,6 +60,66 @@ export function useChat() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  // Refresh the chat-history list shown in the sidebar.
+  const loadSessionHistory = useCallback(async () => {
+    try {
+      const data = await api.listSessions();
+      setSessionHistory(data.sessions || []);
+    } catch {
+      // Non-critical — history sidebar just stays empty/stale.
+    }
+  }, []);
+
+  // Resume a past session: pull its persisted messages + table schema back
+  // from Mongo/R2 and rebuild local chat state from them.
+  const resumeSession = useCallback(async (id) => {
+    if (!id) return;
+    setIsResuming(true);
+    setError(null);
+    try {
+      const data = await api.getSession(id);
+
+      const rebuiltTables = {};
+      for (const [tableName, meta] of Object.entries(data.tables || {})) {
+        rebuiltTables[tableName] = {
+          schema: meta.schema,
+          dataQuality: meta.data_quality,
+          anomalies: meta.anomalies || [],
+          filename: meta.filename,
+          rowCount: meta.row_count,
+          colCount: meta.column_count,
+        };
+      }
+
+      const rebuiltMessages = (data.messages || []).map((m, i) => ({
+        id: i,
+        role: m.role,
+        content: m.content,
+        timestamp: m.createdAt,
+        ...(m.meta || {}), // agent_used, sql_query, chart, matplotlib_image, confidence, sources, etc.
+      }));
+
+      setSessionId(id);
+      setTables(rebuiltTables);
+      setMessages(rebuiltMessages);
+      setSemanticLayer([]);
+      setSensitiveColumns([]);
+      localStorage.setItem(LAST_SESSION_KEY, id);
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to resume that chat.');
+    } finally {
+      setIsResuming(false);
+      setTimeout(scrollToBottom, 100);
+    }
+  }, []);
+
+  // Auto-resume the last active session on page load.
+  useEffect(() => {
+    loadSessionHistory();
+    const lastId = localStorage.getItem(LAST_SESSION_KEY);
+    if (lastId) resumeSession(lastId);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const _finishUpload = useCallback((data, filename, uploadedAnomalies, report = null, isAdditional = false) => {
     const tableName  = data.table_name;
     const tableEntry = {
@@ -68,7 +132,9 @@ export function useChat() {
     };
 
     setSessionId(data.session_id);
+    localStorage.setItem(LAST_SESSION_KEY, data.session_id);
     setTables(prev => ({ ...prev, [tableName]: tableEntry }));
+    loadSessionHistory();
 
     if (data.suggested_metrics) {
       setSemanticLayer(prev => {
@@ -102,7 +168,7 @@ export function useChat() {
       };
       return isAdditional ? [...prev, systemMsg] : [systemMsg];
     });
-  }, []);
+  }, [loadSessionHistory]);
 
   // Phase 1: Upload file
   const handleUpload = useCallback(async (file) => {
@@ -234,6 +300,7 @@ export function useChat() {
     setSemanticLayer([]);
     setSensitiveColumns([]);
     setPreprocessResult(null);
+    localStorage.removeItem(LAST_SESSION_KEY);
   }, []);
 
   return {
@@ -245,5 +312,6 @@ export function useChat() {
     loadSampleDataset,
     sendMessage, exportPDF, resetChat,
     setSemanticLayer, setError,
+    sessionHistory, resumeSession, isResuming,
   };
 }

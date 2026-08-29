@@ -5,7 +5,7 @@
 import { Router, Request, Response } from 'express';
 import multer from 'multer';
 import { v4 as uuidv4 } from 'uuid';
-import { sessions } from '../sessions';
+import { sessions } from '../session/runtime';
 import { parseBuffer } from '../core/fileHandler';
 import { detectIssues } from '../core/preprocessor';
 import { config } from '../config';

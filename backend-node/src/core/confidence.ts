@@ -11,18 +11,17 @@ export function calculateConfidence(opts: {
   question?: string;
   web_results?: WebResult[];
   sql_error?: string | null;
-  compliance_status?: string;
 }): Confidence {
   const {
     rows_used = 0, total_rows = 0, columns_used = [], schema = [],
-    question = '', web_results = [], sql_error = null, compliance_status = 'compliant',
+    question = '', web_results = [], sql_error = null,
   } = opts;
 
   if (sql_error) {
     return {
       score: 20,
       level: 'Low',
-      breakdown: { row_coverage: 0, data_completeness: 0, schema_match: 20, web_corroboration: 0, compliance_check: 0 },
+      breakdown: { row_coverage: 0, data_completeness: 0, schema_match: 20, web_corroboration: 0 },
     };
   }
 
@@ -49,10 +48,8 @@ export function calculateConfidence(opts: {
   }
 
   const webScore = Math.min(100, web_results.length * 25);
-  const complianceScore: Record<string, number> = { compliant: 100, warning: 50, blocked: 0 };
-  const compScore = complianceScore[compliance_status] ?? 100;
 
-  const total = rowScore * 0.25 + completenessScore * 0.25 + schemaScore * 0.20 + webScore * 0.15 + compScore * 0.15;
+  const total = rowScore * 0.3 + completenessScore * 0.3 + schemaScore * 0.25 + webScore * 0.15;
   const level = total >= 75 ? 'High' : total >= 50 ? 'Medium' : 'Low';
 
   return {
@@ -63,7 +60,6 @@ export function calculateConfidence(opts: {
       data_completeness: Math.round(completenessScore),
       schema_match: Math.round(schemaScore),
       web_corroboration: Math.round(webScore),
-      compliance_check: Math.round(compScore),
     },
   };
 }

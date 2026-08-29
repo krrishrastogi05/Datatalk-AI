@@ -2,9 +2,12 @@
  * Code Agent — generates Python code and delegates execution to the Python sidecar.
  * Mirrors Python backend/app/agents/code_agent.py.
  */
-import { gemini } from '../utils/geminiClient';
-import { sidecarExecuteCode } from '../utils/sidecarClient';
+import { gemini } from '../llm/gemini';
+import { getTool } from '../tools/registry';
+import '../tools/pythonTool';
+import { ExecuteCodeResult } from '../utils/sidecarClient';
 import { Session } from '../types';
+import { stripCodeFences } from './sessionContext';
 
 const CODE_SYSTEM_PROMPT = `You are a Python data analyst. Generate Python code to answer the user's question using pandas/matplotlib/scipy/seaborn.
 
@@ -49,8 +52,7 @@ export async function runCodeAgent(opts: {
       system_instruction: systemPrompt,
       temperature: 0.2,
     });
-    // Strip markdown fences
-    code = code.replace(/^```(?:python)?\n?/i, '').replace(/\n?```$/, '').trim();
+    code = stripCodeFences(code);
   } catch (e: any) {
     return { python_code: '', stdout: '', matplotlib_images: [], error: `Code generation failed: ${e.message}` };
   }
@@ -61,7 +63,8 @@ export async function runCodeAgent(opts: {
 
   try {
     const rows = Object.values(tables)[0]?.rows ?? [];
-    const result = await sidecarExecuteCode({ code, session_id: session.db.sessionId, rows });
+    const python = getTool<{ code: string; session_id?: string; rows?: any[] }, ExecuteCodeResult>('python');
+    const result = await python.run({ code, session_id: session.db.sessionId, rows });
     const images = result.artifacts
       .filter((a) => a.type === 'image')
       .map((a) => a.b64);

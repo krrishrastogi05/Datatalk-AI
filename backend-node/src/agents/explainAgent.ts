@@ -1,7 +1,7 @@
 /**
  * Explain Agent — mirrors Python backend/app/agents/explain_agent.py.
  */
-import { gemini } from '../utils/geminiClient';
+import { gemini } from '../llm/gemini';
 import { WebResult } from '../types';
 
 const EXPLAIN_SYSTEM_PROMPT = `You are a knowledgeable analyst answering a business user's question.

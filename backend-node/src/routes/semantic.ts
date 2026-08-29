@@ -2,7 +2,7 @@
  * GET/POST /api/semantic-layer — Mirrors Python backend/app/routes/semantic.py.
  */
 import { Router, Request, Response } from 'express';
-import { sessions } from '../sessions';
+import { sessions } from '../session/runtime';
 import { SemanticLayerManager } from '../core/semanticLayer';
 
 const router = Router();

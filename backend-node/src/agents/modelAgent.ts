@@ -3,8 +3,6 @@
  * Mirrors Python backend/app/agents/model_agent.py.
  */
 import { config } from '../config';
-import fs from 'fs';
-import path from 'path';
 import { ColumnSchema } from '../types';
 
 export const USE_CASES: Record<string, any> = {
@@ -99,16 +97,9 @@ const PRECOMPUTED_RESULTS: Record<string, any> = {
 };
 
 export function getAvailableUseCases(): any[] {
-  return Object.values(USE_CASES).map((uc) => {
-    let available: boolean;
-    if (uc.precomputed) {
-      available = true;
-    } else {
-      const dir = path.join(config.modelsDir, uc.id);
-      available = fs.existsSync(dir) && fs.readdirSync(dir).some((f: string) => f.endsWith('.joblib') && !f.startsWith('feature'));
-    }
-    return { ...uc, is_available: available };
-  });
+  // Precomputed use cases are always available; everything else depends on
+  // the Python sidecar having the trained model — checked at run time.
+  return Object.values(USE_CASES).map((uc) => ({ ...uc, is_available: uc.precomputed }));
 }
 
 export function autoMapColumns(schema: ColumnSchema[], requiredFeatures: string[]): Record<string, string> {

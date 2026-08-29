@@ -7,7 +7,7 @@ import { Router, Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
-import { sessions } from '../sessions';
+import { sessions } from '../session/runtime';
 import { config } from '../config';
 import { parseBuffer } from '../core/fileHandler';
 import { detectIssues } from '../core/preprocessor';

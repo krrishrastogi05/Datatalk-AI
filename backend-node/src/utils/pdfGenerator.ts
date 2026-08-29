@@ -31,6 +31,31 @@ function markdownToText(text: string): string {
     .replace(/^- /gm, '• ');
 }
 
+/** Draws an image and explicitly advances doc.y past its rendered height —
+ * pdfkit does NOT reliably auto-advance the cursor for image() calls, so
+ * relying on moveDown() after an image causes following text to overlap it. */
+function drawImageBlock(
+  doc: PDFKit.PDFDocument,
+  imgBuf: Buffer,
+  leftMargin: number,
+  contentWidth: number,
+  maxWidth = 400,
+): void {
+  // openImage() exists at runtime but isn't in the @types/pdfkit declarations.
+  const img = (doc as any).openImage(imgBuf) as { width: number; height: number };
+  const targetWidth = Math.min(maxWidth, contentWidth);
+  const targetHeight = (img.height / img.width) * targetWidth;
+
+  if (doc.y + targetHeight > doc.page.height - 60) {
+    doc.addPage();
+  }
+
+  const x = leftMargin + (contentWidth - targetWidth) / 2;
+  const y = doc.y;
+  doc.image(imgBuf, x, y, { width: targetWidth });
+  doc.y = y + targetHeight + 10;
+}
+
 function drawHorizontalRule(doc: PDFKit.PDFDocument, y: number): void {
   doc.moveTo(54, y).lineTo(doc.page.width - 54, y).strokeColor('#e5e7eb').lineWidth(0.5).stroke();
 }
@@ -184,10 +209,8 @@ export function generatePdfReport(opts: {
           for (const b64 of images) {
             try {
               const imgBuf = Buffer.from(b64.includes(',') ? b64.split(',')[1] : b64, 'base64');
-              if (doc.y > doc.page.height - 200) doc.addPage();
               doc.moveDown(0.3);
-              doc.image(imgBuf, { width: Math.min(400, contentWidth), align: 'center' });
-              doc.moveDown(0.3);
+              drawImageBlock(doc, imgBuf, leftMargin, contentWidth);
             } catch { /* skip bad image */ }
           }
 
@@ -210,7 +233,7 @@ export function generatePdfReport(opts: {
               if (att.message_index === idx && att.data) {
                 try {
                   const imgBuf = Buffer.from(att.data.includes(',') ? att.data.split(',')[1] : att.data, 'base64');
-                  doc.image(imgBuf, { width: Math.min(400, contentWidth), align: 'center' });
+                  drawImageBlock(doc, imgBuf, leftMargin, contentWidth);
                 } catch { /* skip */ }
               }
             }

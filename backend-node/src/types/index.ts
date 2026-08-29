@@ -82,18 +82,7 @@ export interface Confidence {
     data_completeness: number;
     schema_match: number;
     web_corroboration: number;
-    compliance_check: number;
   };
-}
-
-export interface ComplianceResult {
-  status: 'compliant' | 'warning' | 'blocked';
-  annotations: Array<{
-    rule: string;
-    status: string;
-    message: string;
-    [key: string]: any;
-  }>;
 }
 
 export interface ChatResponse {
@@ -112,7 +101,6 @@ export interface ChatResponse {
   sources: Source[];
   suggestions: string[];
   web_context: WebResult[];
-  compliance: ComplianceResult;
   from_cache: boolean;
   timestamp?: string;
 }
@@ -123,6 +111,25 @@ export interface ChartSpec {
   x_key: string;
   y_key: string;
   title: string;
+}
+
+/** Normalised output of any primary agent (sql/code/search/general), before
+ * the orchestrator turns it into a ChatResponse. */
+export interface AgentResult {
+  agent_used: string;
+  sql_query: string | null;
+  python_code: string | null;
+  chart: ChartSpec | null;
+  matplotlib_image: string | null;
+  matplotlib_images?: string[];
+  data: ParsedRow[];
+  columns_used?: string[];
+  row_count?: number;
+  total_rows?: number;
+  error?: string;
+  stdout?: string;
+  web_results?: WebResult[];
+  answer?: string;
 }
 
 export interface Source {

@@ -1,12 +1,23 @@
 import React, { useState } from 'react';
-import { Plus, Trash2, Database, FileSpreadsheet, Download, Lock, Layers, Edit3, BarChart2, ShieldAlert } from 'lucide-react';
+import { Plus, Trash2, Database, FileSpreadsheet, Download, Lock, Layers, Edit3, BarChart2, ShieldAlert, MessageSquare } from 'lucide-react';
 import SemanticLayerEditor from './SemanticLayerEditor';
+
+function timeAgo(iso) {
+  if (!iso) return '';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.round(diffMs / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
 
 export default function Sidebar({
   isOpen, fileData, onNewChat, onClearDataset, onExportPDF,
   semanticLayer, onUpdateSemanticLayer, sessionId,
   schema, dataQuality, sensitiveColumns = [], onUpdateSensitiveColumns,
-  tables = {},
+  tables = {}, sessionHistory = [], onResumeSession,
 }) {
   const [showEditor, setShowEditor] = useState(false);
   const [expandedTable, setExpandedTable] = useState(null);
@@ -30,6 +41,35 @@ export default function Sidebar({
             New chat
           </button>
         </div>
+
+        {/* Chat history */}
+        {sessionHistory.length > 0 && (
+          <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--sidebar-border, rgba(255,255,255,0.06))', maxHeight: 180, overflowY: 'auto' }}>
+            <div className="sidebar-section-label">Recent chats</div>
+            {sessionHistory.map((s) => {
+              const isActive = s._id === sessionId;
+              return (
+                <button
+                  key={s._id}
+                  onClick={() => onResumeSession && onResumeSession(s._id)}
+                  title={s.filename}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 6, width: '100%',
+                    padding: '6px 7px', borderRadius: 6, border: 'none', cursor: 'pointer',
+                    background: isActive ? 'rgba(255,255,255,0.08)' : 'none',
+                    fontFamily: 'inherit', textAlign: 'left', marginBottom: 2,
+                  }}
+                >
+                  <MessageSquare size={11} style={{ color: 'var(--sidebar-accent)', flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, color: 'var(--sidebar-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+                    {s.title || s.filename}
+                  </span>
+                  <span style={{ fontSize: 9, color: 'var(--sidebar-muted)', flexShrink: 0 }}>{timeAgo(s.updatedAt)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Body */}
         <div className="sidebar-body">

@@ -1,8 +1,12 @@
 /**
  * SQL Agent — mirrors Python backend/app/agents/sql_agent.py exactly.
  */
-import { gemini } from '../utils/geminiClient';
+import { gemini } from '../llm/gemini';
+import { getTool } from '../tools/registry';
+import { SqlToolOutput } from '../tools/sqlTool';
+import '../tools/sqlTool';
 import { Session, ParsedRow, ChartSpec, ColumnSchema } from '../types';
+import { stripCodeFences } from './sessionContext';
 
 const SQL_SYSTEM_PROMPT = `You are a DuckDB SQL expert. Given this database schema and metric definitions, generate ONLY a valid DuckDB SQL query.
 
@@ -60,8 +64,7 @@ function getAllSchemaCols(session: Session): ColumnSchema[] {
 }
 
 function cleanSql(sql: string): string {
-  sql = sql.trim().replace(/^```\w*\n?/, '').replace(/\n?```$/, '').trim().replace(/;+$/, '').trim();
-  return sql + ';';
+  return stripCodeFences(sql).replace(/;+$/, '').trim() + ';';
 }
 
 async function recommendChart(
@@ -113,24 +116,26 @@ export async function runSqlAgent(opts: {
   const semanticStr = semantic_layer?.toJson() ?? 'No custom metrics defined.';
   const fullSystem = SQL_SYSTEM_PROMPT + `\n\nSchema:\n${schemaStr}\n\nSemantic Layer:\n${semanticStr}`;
 
+  const sql = getTool<{ db: typeof db; sql: string }, SqlToolOutput>('sql');
+
   let sqlQuery = await gemini.generate({ prompt: `User question: ${question}`, system_instruction: fullSystem, temperature: 0.1 });
   sqlQuery = cleanSql(sqlQuery);
 
-  let result = await db.executeQuery(sqlQuery);
+  let result = await sql.run({ db, sql: sqlQuery });
 
   if (!result.success) {
     sqlQuery = cleanSql(await gemini.generate({
       prompt: `The following SQL query failed:\n${sqlQuery}\n\nError: ${result.error}\n\nFix the SQL query. Use only the exact table names and columns from the schema. Output ONLY the fixed SQL.`,
       system_instruction: fullSystem, temperature: 0.1,
     }));
-    result = await db.executeQuery(sqlQuery);
+    result = await sql.run({ db, sql: sqlQuery });
 
     if (!result.success) {
       sqlQuery = cleanSql(await gemini.generate({
         prompt: `SQL still failing:\n${sqlQuery}\n\nError: ${result.error}\n\nWrite a simpler query using basic SELECT, WHERE, GROUP BY. Output ONLY SQL.`,
         system_instruction: fullSystem, temperature: 0.2,
       }));
-      result = await db.executeQuery(sqlQuery);
+      result = await sql.run({ db, sql: sqlQuery });
     }
   }
 

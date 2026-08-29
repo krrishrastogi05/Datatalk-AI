@@ -105,17 +105,19 @@ export const api = {
     return response.data;
   },
 
-  // --- Compliance ---
-  getComplianceDocuments: async () => {
-    const response = await axios.get(`${API_BASE}/compliance/documents`);
+  // --- Session (Mongo-backed) ---
+  listSessions: async () => {
+    const response = await axios.get(`${API_BASE}/sessions`);
     return response.data;
   },
 
-  queryCompliance: async (question, sessionId = null) => {
-    const response = await axios.post(`${API_BASE}/compliance/query`, {
-      question,
-      session_id: sessionId,
-    });
+  getSession: async (sessionId) => {
+    const response = await axios.get(`${API_BASE}/session/${sessionId}`);
+    return response.data;
+  },
+
+  getArtifacts: async (sessionId) => {
+    const response = await axios.get(`${API_BASE}/session/${sessionId}/artifacts`);
     return response.data;
   },
 };

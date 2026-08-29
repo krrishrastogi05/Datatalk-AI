@@ -1,19 +1,22 @@
 /**
- * POST /api/preprocess/apply — Apply approved fixes and load into DuckDB.
+ * POST /api/preprocess/apply — Apply approved fixes, load into DuckDB, and
+ * persist the dataset (R2) + session metadata (Mongo).
  * GET  /api/preprocess/download/:id — Download cleaned CSV.
- * Mirrors Python backend/app/routes/preprocess.py.
  */
 import { Router, Request, Response } from 'express';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
 import Papa from 'papaparse';
-import { sessions } from '../sessions';
+import { sessions, registerRuntimeSession } from '../session/runtime';
 import { applyDecisions } from '../core/preprocessor';
 import { DatabaseManager } from '../core/database';
 import { extractSchema, assessDataQuality, suggestMetrics, detectAnomalies } from '../core/schema';
 import { SemanticLayerManager } from '../core/semanticLayer';
 import { rowsToCsvBytes } from '../core/fileHandler';
+import { putObject } from '../storage/r2';
+import { addArtifact } from '../db/models/artifactModel';
+import { createOrUpdateSession } from '../db/models/sessionModel';
 
 const SQL_RESERVED = new Set(['order','group','table','select','where','from','join','index','data','values','key','column','columns','row','rows','update','insert','delete','create','drop','alter','view','set','by','in','is','as','on','and','or','not','null','true','false']);
 
@@ -31,7 +34,7 @@ const router = Router();
 
 router.post('/preprocess/apply', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { session_id, approved_step_ids = [], table_name: requestedTableName } = req.body;
+    const { session_id, approved_step_ids = [], table_name: requestedTableName, user_id: userId = 'anonymous' } = req.body;
 
     if (!session_id || !sessions.has(session_id)) {
       res.status(404).json({ detail: 'Session not found' });
@@ -58,7 +61,14 @@ router.post('/preprocess/apply', async (req: Request, res: Response): Promise<vo
 
     // Write cleaned rows to temp CSV for DuckDB loading
     const tmpCsv = path.join(os.tmpdir(), `datatalk_${session_id}_${Date.now()}.csv`);
-    fs.writeFileSync(tmpCsv, Papa.unparse(cleanedRows));
+    const csvBytes = Papa.unparse(cleanedRows);
+    fs.writeFileSync(tmpCsv, csvBytes);
+
+    // Persist the cleaned dataset to R2 so the session can be rehydrated later.
+    const datasetKey = `datasets/${session_id}/${tableName}.csv`;
+    await putObject(datasetKey, csvBytes, 'text/csv');
+    await addArtifact({ sessionId: session_id, type: 'dataset', name: filename, key: datasetKey, url: '' });
+    await createOrUpdateSession({ sessionId: session_id, userId, filename, tableName, datasetKey });
 
     if (isExisting) {
       const db = session.db!;
@@ -82,9 +92,9 @@ router.post('/preprocess/apply', async (req: Request, res: Response): Promise<vo
       const semantic = new SemanticLayerManager();
       for (const s of suggestions) semantic.addMetric(s.name, s.expression, s.description);
 
-      sessions.set(session_id, {
+      registerRuntimeSession(session_id, {
         db, tables: { [tableName]: { rows: cleanedRows, schema, data_quality: quality, anomalies, filename } },
-        semanticLayer: semantic, messages: [], cache: {},
+        semanticLayer: semantic, filename, messages: [], cache: {},
       });
     }
 

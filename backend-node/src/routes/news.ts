@@ -2,8 +2,8 @@
  * GET /api/news — Real-time financial news. Mirrors Python backend/app/routes/news.py.
  */
 import { Router, Request, Response } from 'express';
-import { sessions } from '../sessions';
-import { gemini } from '../utils/geminiClient';
+import { sessions } from '../session/runtime';
+import { gemini } from '../llm/gemini';
 import { duckDuckGoNews } from '../agents/searchAgent';
 
 const NEWS_TTL = 300_000; // 5 minutes
