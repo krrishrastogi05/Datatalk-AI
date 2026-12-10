@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function StatusBar({ sessionId, tables = {}, modelName = 'Gemini 2.5 Flash' }) {
+export default function StatusBar({ sessionId, tables = {}, modelName = 'NVIDIA Nemotron' }) {
   const tableCount = Object.keys(tables).length;
   const totalRows  = Object.values(tables).reduce((sum, t) => sum + (t.rowCount || 0), 0);
   const shortId    = sessionId ? sessionId.slice(0, 8) : '—';

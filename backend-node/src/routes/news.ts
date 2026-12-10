@@ -3,7 +3,7 @@
  */
 import { Router, Request, Response } from 'express';
 import { sessions } from '../session/runtime';
-import { gemini } from '../llm/gemini';
+import { llm } from '../llm/llm';
 import { duckDuckGoNews } from '../agents/searchAgent';
 
 const NEWS_TTL = 300_000; // 5 minutes
@@ -103,7 +103,7 @@ Sample values from key columns: ${sampleValues}
 
 Respond with ONLY a JSON object:
 {"queries": ["query 1", "query 2", ...], "domain": "detected domain name"}`;
-    const result = await gemini.generateJson({ prompt, temperature: 0.3 });
+    const result = await llm.generateJson({ prompt, temperature: 0.3 });
     const queries = (result.queries as string[]).filter((q) => typeof q === 'string').slice(0, 8);
     return [queries, result.domain ?? 'finance'];
   } catch {

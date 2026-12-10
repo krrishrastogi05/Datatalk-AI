@@ -33,11 +33,11 @@ async function ensureSidecar(): Promise<void> {
   }
 
   const sidecarDir = path.join(__dirname, '../../sidecar');
-  const venvPython = process.platform === 'win32'
+  const venvPython = process.env.SIDECAR_PYTHON || (process.platform === 'win32'
     ? path.join(sidecarDir, 'venv', 'Scripts', 'python.exe')
-    : path.join(sidecarDir, 'venv', 'bin', 'python');
+    : path.join(sidecarDir, 'venv', 'bin', 'python'));
 
-  if (!fs.existsSync(venvPython)) {
+  if (!process.env.SIDECAR_PYTHON && !fs.existsSync(venvPython)) {
     logger.warn(
       `Sidecar venv not found at ${venvPython} — statistical/Python analysis will be unavailable. ` +
       `Set it up with: cd sidecar && python -m venv venv && venv/Scripts/pip install -r requirements.txt`,
@@ -64,7 +64,7 @@ async function startup(): Promise<void> {
   fs.mkdirSync(config.uploadDir, { recursive: true });
 
   await connectMongo();
-  logger.info('Connected to MongoDB');
+  logger.info('Database ready');
 
   await ensureSidecar();
 }

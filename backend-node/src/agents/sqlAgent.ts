@@ -1,7 +1,7 @@
 /**
  * SQL Agent — mirrors Python backend/app/agents/sql_agent.py exactly.
  */
-import { gemini } from '../llm/gemini';
+import { llm } from '../llm/llm';
 import { getTool } from '../tools/registry';
 import { SqlToolOutput } from '../tools/sqlTool';
 import '../tools/sqlTool';
@@ -73,7 +73,7 @@ async function recommendChart(
   columns: string[],
 ): Promise<ChartSpec | null> {
   const prompt = `SQL query: ${sql}\n\nResult columns: ${JSON.stringify(columns)}\nSample data: ${JSON.stringify(sampleData.slice(0, 5))}`;
-  const result = await gemini.generateJson({ prompt, system_instruction: CHART_SYSTEM_PROMPT, temperature: 0.1 });
+  const result = await llm.generateJson({ prompt, system_instruction: CHART_SYSTEM_PROMPT, temperature: 0.1 });
   if (!result.should_chart) return null;
 
   let xKey = result.x_key ?? columns[0];
@@ -118,20 +118,20 @@ export async function runSqlAgent(opts: {
 
   const sql = getTool<{ db: typeof db; sql: string }, SqlToolOutput>('sql');
 
-  let sqlQuery = await gemini.generate({ prompt: `User question: ${question}`, system_instruction: fullSystem, temperature: 0.1 });
+  let sqlQuery = await llm.generate({ prompt: `User question: ${question}`, system_instruction: fullSystem, temperature: 0.1 });
   sqlQuery = cleanSql(sqlQuery);
 
   let result = await sql.run({ db, sql: sqlQuery });
 
   if (!result.success) {
-    sqlQuery = cleanSql(await gemini.generate({
+    sqlQuery = cleanSql(await llm.generate({
       prompt: `The following SQL query failed:\n${sqlQuery}\n\nError: ${result.error}\n\nFix the SQL query. Use only the exact table names and columns from the schema. Output ONLY the fixed SQL.`,
       system_instruction: fullSystem, temperature: 0.1,
     }));
     result = await sql.run({ db, sql: sqlQuery });
 
     if (!result.success) {
-      sqlQuery = cleanSql(await gemini.generate({
+      sqlQuery = cleanSql(await llm.generate({
         prompt: `SQL still failing:\n${sqlQuery}\n\nError: ${result.error}\n\nWrite a simpler query using basic SELECT, WHERE, GROUP BY. Output ONLY SQL.`,
         system_instruction: fullSystem, temperature: 0.2,
       }));

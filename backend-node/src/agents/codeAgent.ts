@@ -2,7 +2,7 @@
  * Code Agent — generates Python code and delegates execution to the Python sidecar.
  * Mirrors Python backend/app/agents/code_agent.py.
  */
-import { gemini } from '../llm/gemini';
+import { llm } from '../llm/llm';
 import { getTool } from '../tools/registry';
 import '../tools/pythonTool';
 import { ExecuteCodeResult } from '../utils/sidecarClient';
@@ -47,7 +47,7 @@ export async function runCodeAgent(opts: {
 
   let code: string;
   try {
-    code = await gemini.generate({
+    code = await llm.generate({
       prompt: `User question: ${question}`,
       system_instruction: systemPrompt,
       temperature: 0.2,

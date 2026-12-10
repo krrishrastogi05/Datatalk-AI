@@ -1,7 +1,7 @@
 /**
  * Classifier — decides which primary agent a question should route to.
  */
-import { gemini } from '../llm/gemini';
+import { llm } from '../llm/llm';
 import { ColumnSchema } from '../types';
 
 /**
@@ -58,7 +58,7 @@ export async function classifyQuestion(
   if (conversationHistory) parts.push(`Conversation so far:\n${conversationHistory}\n`);
   parts.push(`User question: ${question}`);
   try {
-    return await gemini.generateJson({ prompt: parts.join('\n'), system_instruction: systemPrompt, temperature: 0.1 });
+    return await llm.generateJson({ prompt: parts.join('\n'), system_instruction: systemPrompt, temperature: 0.1 });
   } catch {
     return { category: 'sql_query', needs_web_context: false, search_query: null };
   }

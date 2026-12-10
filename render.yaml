@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: datatalk-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: NVIDIA_MODELS
+        value: nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia/nemotron-3-ultra-550b-a55b,nvidia/nemotron-3.5-lightning-30b-a3b,minimaxai/minimax-m3.1-flash
+      # Optional: set for persistence across restarts (otherwise in-memory / local disk)
+      - key: MONGODB_URI
+        sync: false

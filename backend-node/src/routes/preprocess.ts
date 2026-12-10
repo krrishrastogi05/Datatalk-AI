@@ -50,7 +50,7 @@ router.post('/preprocess/apply', async (req: Request, res: Response): Promise<vo
 
     const [cleanedRows, results] = applyDecisions(rows, approved_step_ids);
     const filename = session.pendingFilename ?? session.filename ?? 'unknown.csv';
-    const isExisting = !!session.tables;
+    const isExisting = !!session.db;
     const existingNames = new Set(Object.keys(session.tables ?? {}));
     const tableName: string = requestedTableName ?? sanitizeTableName(filename, existingNames);
 
