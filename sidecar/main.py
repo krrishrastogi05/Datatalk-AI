@@ -72,6 +72,60 @@ def execute_code_endpoint(req: ExecuteCodeRequest):
     )
 
 
+
+class RenderChartRequest(BaseModel):
+    chart: Dict[str, Any]
+
+
+@app.post("/render-chart")
+def render_chart_endpoint(req: RenderChartRequest):
+    """Render a Recharts-style JSON chart spec to a base64 PNG (for PDF export).
+    Ported from DataTalk backend/app/utils/pdf_generator.py::_render_json_chart."""
+    import base64
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    c = req.chart or {}
+    data, x_key, y_key = c.get("data") or [], c.get("x_key"), c.get("y_key")
+    if not data or not x_key or not y_key:
+        return {"b64": None}
+    y_keys = y_key if isinstance(y_key, list) else [y_key]
+    chart_type = c.get("type", "bar")
+
+    def nums(k):
+        return [float(row.get(k, 0) or 0) for row in data]
+
+    try:
+        x_vals = [str(row.get(x_key, ""))[:20] for row in data]
+        fig, ax = plt.subplots(figsize=(7, 4))
+        if chart_type == "line":
+            for yk in y_keys:
+                ax.plot(x_vals, nums(yk), marker="o", label=yk)
+            if len(y_keys) > 1:
+                ax.legend()
+            plt.xticks(rotation=45, ha="right")
+        elif chart_type == "pie":
+            ax.pie(nums(y_keys[0]), labels=x_vals, autopct="%1.1f%%")
+        elif chart_type == "scatter":
+            try:
+                ax.scatter([float(x) for x in x_vals], nums(y_keys[0]), color="#3b82f6")
+            except ValueError:
+                ax.scatter(x_vals, nums(y_keys[0]), color="#3b82f6")
+        else:  # bar and anything unknown
+            ax.bar(x_vals, nums(y_keys[0]), color="#3b82f6")
+            ax.set_ylabel(y_keys[0])
+            plt.xticks(rotation=45, ha="right")
+        ax.set_title(c.get("title", "Chart"))
+        plt.tight_layout()
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", dpi=150)
+        plt.close(fig)
+        return {"b64": base64.b64encode(buf.getvalue()).decode()}
+    except Exception as e:  # a bad chart must not break the whole PDF
+        plt.close("all")
+        return {"b64": None, "error": str(e)}
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(

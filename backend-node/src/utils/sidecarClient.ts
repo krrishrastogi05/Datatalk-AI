@@ -52,3 +52,13 @@ export async function sidecarExecuteCode(opts: ExecuteCodeOptions): Promise<Exec
     timeout_s: opts.timeout_s ?? 30,
   });
 }
+
+/** Renders a Recharts JSON chart spec to a base64 PNG via the sidecar (PDF export). */
+export async function sidecarRenderChart(chart: Record<string, any>): Promise<string | null> {
+  try {
+    const r = await sidecarFetch<{ b64: string | null }>('/render-chart', { chart });
+    return r.b64;
+  } catch {
+    return null;
+  }
+}

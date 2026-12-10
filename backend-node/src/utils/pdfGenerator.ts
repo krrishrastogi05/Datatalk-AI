@@ -3,6 +3,7 @@
  * Mirrors the structure of Python backend/app/utils/pdf_generator.py.
  */
 import PDFDocument from 'pdfkit';
+import { sidecarRenderChart } from './sidecarClient';
 
 const BLUE = '#3b82f6';
 const INDIGO = '#6366f1';
@@ -101,13 +102,26 @@ function drawTable(
   return y;
 }
 
-export function generatePdfReport(opts: {
+const imagesOf = (msg: Record<string, any>): string[] =>
+  msg.matplotlib_images?.length ? msg.matplotlib_images : msg.matplotlib_image ? [msg.matplotlib_image] : [];
+
+export async function generatePdfReport(opts: {
   messages: Record<string, any>[];
   tables: Record<string, any>;
   semanticLayer?: any;
   template_info?: Record<string, any> | null;
   attachments?: Array<{ message_index?: number; data: string; content_type?: string }> | null;
 }): Promise<Buffer> {
+  // SQL-agent charts are drawn client-side by Recharts, so they only exist as JSON
+  // specs. Render them to PNG first (pdfkit's build below is synchronous).
+  const chartPngs = new Map<number, string>();
+  await Promise.all(opts.messages.map(async (msg, idx) => {
+    if (msg.role === 'assistant' && msg.chart && imagesOf(msg).length === 0) {
+      const b64 = await sidecarRenderChart(msg.chart);
+      if (b64) chartPngs.set(idx, b64);
+    }
+  }));
+
   return new Promise((resolve, reject) => {
     const { messages, tables, template_info, attachments } = opts;
 
@@ -205,7 +219,8 @@ export function generatePdfReport(opts: {
           }
 
           // Images
-          const images: string[] = msg.matplotlib_images ?? (msg.matplotlib_image ? [msg.matplotlib_image] : []);
+          const chartPng = chartPngs.get(idx);
+          const images: string[] = chartPng ? [chartPng] : imagesOf(msg);
           for (const b64 of images) {
             try {
               const imgBuf = Buffer.from(b64.includes(',') ? b64.split(',')[1] : b64, 'base64');
